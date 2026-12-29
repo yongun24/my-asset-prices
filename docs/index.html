@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my-asset-prices · 내자산통합관리 시세 데이터</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#ffffff; --fg:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#1f6feb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --card:#161b22; --fg:#e6edf3; --muted:#8b949e; --line:#30363d; --accent:#58a6ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif; line-height:1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 18px 48px; }
+  h1 { font-size: 1.55rem; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 22px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px 18px; margin-bottom:16px; }
+  .row { display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-bottom:1px solid var(--line); font-size:0.95rem; }
+  .row:last-child { border-bottom:0; }
+  .row span { color: var(--muted); flex:0 0 auto; }
+  .row strong, .row a { text-align:right; word-break:break-all; }
+  a { color: var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:22px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .tile .k { color:var(--muted); font-size:0.82rem; }
+  .tile .v { font-size:1.35rem; font-weight:700; margin-top:2px; font-variant-numeric: tabular-nums; }
+  h2 { font-size:1.05rem; margin: 22px 0 8px; }
+  ul { margin: 0; padding-left: 20px; color: var(--fg); }
+  li { margin: 3px 0; }
+  .note { color: var(--muted); font-size: 0.88rem; margin-top: 10px; }
+  footer { color: var(--muted); font-size: 0.82rem; margin-top: 28px; }
+  code { background: rgba(127,127,127,0.15); padding: 1px 5px; border-radius: 5px; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>내자산통합관리 시세 데이터</h1>
+  <p class="lead">무료 공공·공개 API에서 평일 하루 두 번(13:30 · 15:30 KST) 자동으로 모으는 시세 파일입니다. 개인정보·비밀키는 포함하지 않습니다.</p>
+
+  <div class="card">
+    <div class="row"><span>데이터 파일</span><a href="./prices.json"><code>prices.json</code></a></div>
+    <div class="row"><span>최신 갱신 시각</span><strong id="updated">불러오는 중…</strong></div>
+    <div class="row"><span>국내 주식·ETF 기준일</span><strong id="basdt">—</strong></div>
+  </div>
+
+  <div class="grid">
+    <div class="tile"><div class="k">국내 주식</div><div class="v" id="c-stocks">—</div></div>
+    <div class="tile"><div class="k">국내 ETF</div><div class="v" id="c-etfs">—</div></div>
+    <div class="tile"><div class="k">가상화폐</div><div class="v" id="c-crypto">—</div></div>
+    <div class="tile"><div class="k">환율</div><div class="v" id="c-fx">—</div></div>
+  </div>
+
+  <h2>출처</h2>
+  <ul>
+    <li><strong>국내 주식</strong> — 금융위원회·한국거래소 <code>주식시세정보</code> (공공데이터포털, 전일 종가 기준, 영업일 다음 날 13시 이후 갱신)</li>
+    <li><strong>국내 ETF</strong> — 금융위원회·한국거래소 <code>증권상품시세정보</code> (공공데이터포털, 커버드콜 포함 전종목)</li>
+    <li><strong>가상화폐</strong> — 업비트 공개 API (KRW 마켓)</li>
+    <li><strong>환율</strong> — Frankfurter API (각국 중앙은행 기준환율, USD·CNY·JPY·HKD·EUR)</li>
+  </ul>
+  <p class="note" id="fxnote">환율 항목은 <code>prices.json</code>의 <code>fx</code>에 들어 있습니다.</p>
+
+  <footer>yongun24 / my-asset-prices · 자동 갱신은 GitHub Actions가 합니다.</footer>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function fmtDate8(s) {
+    if (!s || s.length !== 8) return s || '—';
+    return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+  }
+  function fmtNum(n) {
+    return (typeof n === 'number') ? n.toLocaleString('ko-KR') : '—';
+  }
+  fetch('./prices.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      var t = d.updated_at ? new Date(d.updated_at) : null;
+      $('updated').textContent = (t && !isNaN(t)) ? t.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+      $('basdt').textContent = fmtDate8(d.kr_bas_dt);
+      var c = d.counts || {};
+      $('c-stocks').textContent = fmtNum(c.kr_stocks);
+      $('c-etfs').textContent = fmtNum(c.kr_etfs);
+      $('c-crypto').textContent = fmtNum(c.crypto);
+      $('c-fx').textContent = fmtNum(c.fx);
+      var fx = d.fx || {};
+      var usd = fx.USD, jpy = fx.JPY;
+      if (usd && jpy) {
+        $('fxnote').textContent = '환율 예: USD 1달러 ' + usd.krw.toLocaleString('ko-KR') + '원 · JPY 100엔 ' + jpy.krw.toLocaleString('ko-KR') + '원 (' + (usd.date || '') + ')';
+      }
+    })
+    .catch(function (e) {
+      $('updated').textContent = 'prices.json을 아직 불러올 수 없습니다 (' + e.message + ')';
+    });
+})();
+</script>
+</body>
+</html>
