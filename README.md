@@ -63,6 +63,34 @@ DATA_GO_KR_API_KEY=... python3 scripts/update_prices.py
 
 표준 라이브러리만 사용합니다(Python 3.10+).
 
+## 종목별 최근 뉴스 (`news.json`)
+
+`내자산통합관리` 앱의 **종목 상세 > 최근 뉴스** 섹션이 읽는 헤드라인 목록입니다.
+`prices.json` 과는 별도 파일 · 별도 스크립트(`scripts/update_news.py`) · 별도 워크플로우(`update-news.yml`)로 동작합니다.
+
+- 공개 주소 (GitHub Pages): <https://yongun24.github.io/my-asset-prices/news.json>
+- 갱신: GitHub Actions, **매일 09:00 · 14:00 · 18:30 KST** (00:00 · 05:00 · 09:30 UTC) + 수동 실행(`workflow_dispatch`)
+- 수집: 무료 공개 RSS 10개(구글뉴스 주제·검색 8 + 연합뉴스 경제 + 매일경제 경제)를 순차 요청 — **제목 · 언론사 · 발행일시(KST ISO) · 원문 링크만**(본문 미수집)
+- 보관: **최근 7일** 이내 기사만, **종목당 최신순 최대 5건** (지난 파일과 합쳐 롤링, 7일 지난 기사 자동 삭제)
+- 안전장치: 수집 성공 피드가 0건이면 기존 `news.json` 을 덮어쓰지 않고 보존, 결과가 이전과 같으면 다시 쓰지 않음(커밋 없음)
+
+```jsonc
+{
+  "schema": "my-asset-news-v1",
+  "updated_at": "2026-12-31T18:35:00+09:00",
+  "retention_days": 7,
+  "max_per_symbol": 5,
+  "stats": { "feeds_ok": 10, "items": 123, "symbols": 54, ... },
+  "names": { "삼성전자": "005930", "테슬라": "TSLA", "비트코인": "KRW-BTC", ... },  // 종목명 정확 일치 폴백
+  "items": {
+    "005930": [ { "title": "...", "source": "연합뉴스", "published_at": "2026-12-31T17:52:00+09:00", "url": "https://..." } ]
+  }
+}
+```
+
+- `items` 키: 국내주식·ETF = 종목코드(6자리), 코인 = `KRW-BTC` 처럼 `KRW-` 심볼, 미국주식 = 영문 티커(`TSLA`·`NVDA`·`AAPL`·`MSFT`·`GOOGL`·`PLTR`·`IONQ`·`TQQQ`·`JOBY`·`INOD`)
+- 오매칭 방지: 긴 별칭 우선 · 한글 경계+조사 · 2글자 일반명사 스톱리스트 · 짧은 라틴 이름 제외 · 코인 화이트리스트 · `[부고]`·`[인사]`·`[동정]`·`[알림]`·별세·부친상 등 단신 제외
+
 ## 나중에 추가할 것
 
 - **한국수출입은행 환율 키**: 공식 고시환율(매매기준율)로 `fx` 대체.
